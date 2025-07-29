@@ -1,0 +1,26 @@
+{{- range .Values.repositories }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: repo-{{ .name }}
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+type: Opaque
+stringData:
+  type: {{ .type | default "git" }}
+  url: {{ .url }}
+  {{- if .credential }}
+  {{- if .credential.username }}
+  username: {{ .credential.username }}
+  {{- end }}
+  {{- if .credential.password }}
+  password: {{ .credential.password }}
+  {{- end }}
+  {{- if .credential.sshPrivateKey }}
+  sshPrivateKey: |
+    {{- .credential.sshPrivateKey | nindent 4 }}
+  {{- end }}
+  {{- end }}
+{{- end }}
