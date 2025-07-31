@@ -1,0 +1,131 @@
+global:
+  image:
+    tag: v2.10.0
+    
+server:
+  replicas: ${ha_enabled ? 3 : 1}
+  
+  service:
+    type: ${server_service_type}
+    
+  ingress:
+    enabled: false  # We're using Kubernetes ingress resource instead
+    
+  config:
+    url: "https://argocd.yourdomain.com"
+    
+    # OIDC configuration (optional)
+    oidc.config: |
+      name: GitHub
+      issuer: https://token.actions.githubusercontent.com
+      clientId: $oidc.github.clientId
+      clientSecret: $oidc.github.clientSecret
+      requestedScopes: ["openid", "profile", "email"]
+      requestedIDTokenClaims: {"groups": {"essential": true}}
+      
+    # RBAC configuration
+    policy.default: role:readonly
+    policy.csv: |
+      p, role:admin, applications, *, */*, allow
+      p, role:admin, clusters, *, *, allow
+      p, role:admin, repositories, *, *, allow
+      g, argocd-admins, role:admin
+      
+    # Repository credentials (stored as secrets)
+    repositories: |
+      - url: https://github.com/your-org/helm-charts
+        passwordSecret:
+          name: repo-credentials
+          key: password
+        usernameSecret:
+          name: repo-credentials
+          key: username
+          
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+controller:
+  replicas: ${ha_enabled ? 3 : 1}
+  
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+
+repoServer:
+  replicas: ${ha_enabled ? 3 : 1}
+  
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+redis:
+  enabled: true
+  
+  ha:
+    enabled: ${ha_enabled}
+    
+dex:
+  enabled: ${dex_enabled}
+  
+applicationSet:
+  enabled: true
+  replicas: ${ha_enabled ? 2 : 1}
+  
+notifications:
+  enabled: true
+  
+  notifiers:
+    service.webhook.github: |
+      url: https://api.github.com/repos/your-org/your-repo/dispatches
+      headers:
+        - name: Authorization
+          value: token $github-token
+        - name: Accept
+          value: application/vnd.github.v3+json
+          
+  templates:
+    template.app-deployed: |
+      webhook:
+        github:
+          method: POST
+          body: |
+            {
+              "event_type": "app-deployed",
+              "client_payload": {
+                "app": "{{.app.metadata.name}}",
+                "version": "{{.app.spec.source.targetRevision}}"
+              }
+            }
+            
+  triggers:
+    trigger.on-deployed: |
+      - when: app.status.operationState.phase in ['Succeeded'] and app.status.health.status == 'Healthy'
+        send: [app-deployed]

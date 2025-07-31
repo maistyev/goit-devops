@@ -1,0 +1,139 @@
+controller:
+  adminPassword: "${admin_password}"
+
+  serviceType: ${service_type}
+  servicePort: 8080
+
+  installPlugins:
+    - kubernetes:latest
+    - workflow-aggregator:latest
+    - git:latest
+    - pipeline-stage-view:latest
+    - docker-workflow:latest
+    - kubernetes-cli:latest
+    - amazon-ecr:latest
+    - pipeline-aws:latest
+    - github:latest
+    - github-branch-source:latest
+    - credentials-binding:latest
+    - timestamper:latest
+    - ws-cleanup:latest
+    - ansicolor:latest
+    - build-timeout:latest
+    - pipeline-github-lib:latest
+    - pipeline-utility-steps:latest
+    - ssh-agent:latest
+
+  JCasC:
+    defaultConfig: true
+    configScripts:
+      welcome-message: |
+        jenkins:
+          systemMessage: "Welcome to Jenkins on EKS with Terraform!"
+
+      kubernetes-config: |
+        jenkins:
+          clouds:
+            - kubernetes:
+                name: "kubernetes"
+                namespace: "jenkins"
+                jenkinsUrl: "http://jenkins:8080"
+                jenkinsTunnel: "jenkins-agent:50000"
+                containerCapStr: "10"
+                defaultsProviderTemplate: "default"
+                templates:
+                  - name: "default"
+                    namespace: "jenkins"
+                    label: "jenkins-agent"
+                    nodeUsageMode: NORMAL
+                    idleMinutes: 0
+                    containers:
+                      - name: "jnlp"
+                        image: "jenkins/inbound-agent:latest"
+                        alwaysPullImage: true
+                        workingDir: "/home/jenkins/agent"
+                        ttyEnabled: true
+                        resourceRequestCpu: "200m"
+                        resourceLimitCpu: "500m"
+                        resourceRequestMemory: "256Mi"
+                        resourceLimitMemory: "512Mi"
+                      - name: "kaniko"
+                        image: "gcr.io/kaniko-project/executor:debug"
+                        command: "/busybox/cat"
+                        ttyEnabled: true
+                        resourceRequestCpu: "500m"
+                        resourceLimitCpu: "1000m"
+                        resourceRequestMemory: "512Mi"
+                        resourceLimitMemory: "1Gi"
+                      - name: "git"
+                        image: "alpine/git:latest"
+                        command: "cat"
+                        ttyEnabled: true
+                        resourceRequestCpu: "100m"
+                        resourceLimitCpu: "200m"
+                        resourceRequestMemory: "128Mi"
+                        resourceLimitMemory: "256Mi"
+                      - name: "aws-cli"
+                        image: "amazon/aws-cli:latest"
+                        command: "cat"
+                        ttyEnabled: true
+                        resourceRequestCpu: "100m"
+                        resourceLimitCpu: "200m"
+                        resourceRequestMemory: "128Mi"
+                        resourceLimitMemory: "256Mi"
+                    serviceAccount: "${service_account}"
+
+      credentials: |
+        credentials:
+          system:
+            domainCredentials:
+              - credentials:
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: "${git_credentials_id}"
+                      username: "git"
+                      password: "{AQAAABAAAAaQ...}"  # Will be replaced by secret
+                      description: "Git credentials for repository access"
+
+      global-pipeline-libraries: |
+        unclassified:
+          globalLibraries:
+            libraries:
+              - name: "shared-library"
+                defaultVersion: "main"
+                retriever:
+                  modernSCM:
+                    scm:
+                      git:
+                        remote: "https://github.com/your-org/jenkins-shared-library.git"
+                        credentialsId: "${git_credentials_id}"
+
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+
+persistence:
+  enabled: true
+  existingClaim: "jenkins-pvc"
+  storageClass: "${storage_class}"
+  size: "${storage_size}"
+
+serviceAccount:
+  create: false
+  name: "${service_account}"
+  annotations:
+    eks.amazonaws.com/role-arn: "${service_account}"
+
+agent:
+  enabled: true
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
