@@ -1,0 +1,34 @@
+# Terraform files
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+terraform.tfvars
+*.tfvars
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Test outputs
+test/*.tfstate*
+test/.terraform/
+test/terraform.tfvars
+
+# Backup files
+*.backup
+*.bak
+
+# Logs
+*.log
+
+# Sensitive files
+*secret*
+*password*
+*credentials*

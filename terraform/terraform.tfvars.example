@@ -1,0 +1,20 @@
+# Email for Let's Encrypt
+letsencrypt_email = ""
+
+# Jenkins admin password
+jenkins_admin_password = ""
+
+# Git credentials
+git_username = ""
+git_token    = ""
+
+# Git repositories
+application_git_repo = ""
+helm_charts_repo     = ""
+
+# Argo CD host
+argocd_host = ""
+
+# Grafana variables
+grafana_admin_password = ""
+grafana_host = ""
